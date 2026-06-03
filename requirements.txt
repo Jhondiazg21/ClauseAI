@@ -1,0 +1,22 @@
+# ─── LLM & Agente ───────────────────────────
+langchain==0.3.25
+langchain-google-genai==2.1.4
+langchain-groq==0.3.2
+langchain-community==0.3.24
+
+# ─── Procesamiento de documentos ────────────
+pymupdf==1.25.5          # Extracción de texto desde PDF
+python-docx==1.1.2       # Soporte para archivos .docx
+
+# ─── Configuración y utilidades ─────────────
+python-dotenv==1.1.0
+pydantic==2.11.4
+pydantic-settings==2.9.1
+
+# ─── Testing ────────────────────────────────
+pytest==8.3.5
+pytest-asyncio==0.26.0
+pytest-mock==3.14.0
+
+# ─── Interfaz (fase 2) ──────────────────────
+# streamlit==1.45.1      # Descomentar cuando iniciemos la UI
