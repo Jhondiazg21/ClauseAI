@@ -67,10 +67,16 @@ def print_analysis_report(report: dict):
     print("=" * 60)
 
 
-def interactive_mode(agent: ClauseAIAgent):
+def interactive_mode(agent: ClauseAIAgent, last_report: dict = None):
     """Modo conversacional con el agente."""
     print("\n💬 Modo conversacional activo.")
-    print("   Comandos: 'analizar' para reporte completo, 'salir' para terminar.\n")
+    print("   Comandos disponibles:")
+    print("   • 'analizar'         → reporte completo del contrato")
+    print("   • 'alternativa N'    → propone redacción alternativa para la cláusula N")
+    print("   • 'salir'            → terminar\n")
+
+    # Guardamos el último reporte para referencia rápida de cláusulas
+    _last_report = last_report or {}
 
     while True:
         try:
@@ -86,13 +92,47 @@ def interactive_mode(agent: ClauseAIAgent):
             print("Hasta luego.")
             break
 
+        # Comando: analizar
         if user_input.lower() == "analizar":
             print("\nClauseAI: Analizando contrato completo...\n")
             report = agent.quick_analyze()
+            _last_report = report
             if "raw_response" in report:
                 print(report["raw_response"])
             else:
                 print_analysis_report(report)
+
+        # Comando: alternativa N
+        elif user_input.lower().startswith("alternativa"):
+            parts = user_input.split()
+            clausulas = _last_report.get("clausulas_riesgosas", [])
+
+            if len(parts) < 2 or not parts[1].isdigit():
+                if clausulas:
+                    print(f"\nClauseAI: Especifica el número de cláusula (1 a {len(clausulas)}).")
+                    print("Ejemplo: 'alternativa 1'\n")
+                else:
+                    print("\nClauseAI: Primero ejecuta 'analizar' para ver las cláusulas.\n")
+                continue
+
+            idx = int(parts[1]) - 1
+            if idx < 0 or idx >= len(clausulas):
+                print(f"\nClauseAI: Número inválido. Hay {len(clausulas)} cláusula(s).\n")
+                continue
+
+            clausula = clausulas[idx]
+            print(f"\nClauseAI: Generando alternativa para '{clausula.get('titulo', '')}'...\n")
+
+            import json as _json
+            clause_info = _json.dumps({
+                "texto_original": clausula.get("texto_original", ""),
+                "riesgo": clausula.get("riesgo", ""),
+            })
+            from clauseai.agent.tools import propose_alternative
+            response = propose_alternative.invoke(clause_info)
+            print(response)
+
+        # Pregunta libre al agente
         else:
             print("\nClauseAI: ", end="", flush=True)
             response = agent.chat(user_input)
@@ -157,7 +197,7 @@ def main():
         return
 
     # ─── Modo conversacional ──────────────────────────────────────────────
-    interactive_mode(agent)
+    interactive_mode(agent, last_report=report)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,8 @@ from typing import Optional
 
 from langchain.agents import AgentExecutor, create_react_agent
 from langchain_core.prompts import PromptTemplate
-from langchain.memory import ConversationBufferMemory
+from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_core.runnables.history import RunnableWithMessageHistory
 
 from clauseai.agent.tools import CLAUSEAI_TOOLS, set_contract_context
 from clauseai.agent.llm_factory import get_llm
@@ -45,10 +46,7 @@ class ClauseAIAgent:
 
     def __init__(self):
         self._executor: Optional[AgentExecutor] = None
-        self._memory = ConversationBufferMemory(
-            memory_key="chat_history",
-            return_messages=False,
-        )
+        self._history = InMemoryChatMessageHistory()
         self._contract_loaded = False
 
     def load_contract(self, text: str) -> None:
@@ -58,8 +56,7 @@ class ClauseAIAgent:
         """
         set_contract_context(text)
         self._contract_loaded = True
-        # Reiniciar memoria al cargar nuevo contrato
-        self._memory.clear()
+        self._history.clear()
         self._executor = self._build_executor()
         logger.info("Contrato cargado. Agente listo.")
 
@@ -83,8 +80,14 @@ class ClauseAIAgent:
             self._executor = self._build_executor()
 
         try:
-            result = self._executor.invoke({"input": user_input})
-            return result.get("output", "No se pudo generar una respuesta.")
+            from clauseai.agent.tools import answer_question
+            output = answer_question.invoke(user_input)
+
+            # Guardar en historial
+            self._history.add_user_message(user_input)
+            self._history.add_ai_message(output)
+
+            return output
         except Exception as e:
             logger.error(f"Error en el agente: {e}", exc_info=True)
             return f"Error procesando tu solicitud: {str(e)}"
@@ -92,7 +95,6 @@ class ClauseAIAgent:
     def quick_analyze(self) -> dict:
         """
         Ejecuta un análisis completo del contrato y retorna el resultado como dict.
-        Útil para obtener el reporte inicial sin conversación.
         """
         if not self._contract_loaded:
             raise RuntimeError("No hay contrato cargado.")
@@ -107,7 +109,7 @@ class ClauseAIAgent:
 
     def reset(self) -> None:
         """Reinicia el agente (nueva sesión)."""
-        self._memory.clear()
+        self._history.clear()
         self._contract_loaded = False
         set_contract_context("")
         logger.info("Agente reiniciado.")
@@ -118,8 +120,7 @@ class ClauseAIAgent:
         return AgentExecutor(
             agent=agent,
             tools=CLAUSEAI_TOOLS,
-            memory=self._memory,
-            verbose=True,         # Mostrar razonamiento en consola
-            max_iterations=5,     # Evitar loops infinitos
+            verbose=True,
+            max_iterations=5,
             handle_parsing_errors=True,
         )
